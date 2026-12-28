@@ -1,6 +1,4 @@
 using System.Text.Json;
-using System.Security.Cryptography;
-using System.Text;
 using vs_copilot_insights.Models;
 
 namespace vs_copilot_insights.Services;
@@ -22,9 +20,7 @@ internal sealed class LocalStorageService
 
     public LocalStorageService()
     {
-        _directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "vs-copilot-insights");
+        _directory = LocalStoragePaths.DefaultDirectory;
         _snapshotsPath = Path.Combine(_directory, "snapshots.json");
         _settingsPath = Path.Combine(_directory, "settings.json");
         _statePath = Path.Combine(_directory, "state.json");
@@ -80,13 +76,7 @@ internal sealed class LocalStorageService
 
     private string GetHostPath(string publicPath, string hostname)
     {
-        if (hostname == "github.com")
-        {
-            return publicPath;
-        }
-
-        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hostname)));
-        return Path.Combine(_directory, "hosts", key, Path.GetFileName(publicPath));
+        return LocalStoragePaths.ForHost(_directory, Path.GetFileName(publicPath), hostname);
     }
 
     private T? ReadJson<T>(string path)

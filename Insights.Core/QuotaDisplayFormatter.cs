@@ -3,7 +3,7 @@ using System.Globalization;
 namespace vs_copilot_insights;
 
 /// <summary>
-/// Pure display-formatting helpers extracted from <see cref="CopilotInsightsViewModel"/>
+/// Pure display-formatting helpers extracted from the tool-window view model
 /// so they can be tested and reused independently.
 /// </summary>
 internal static class QuotaDisplayFormatter

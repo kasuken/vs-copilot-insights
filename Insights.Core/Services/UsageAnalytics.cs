@@ -38,9 +38,9 @@ internal static class UsageAnalytics
     /// VS Code <c>_addSnapshot</c> behavior (skip invalid entitlements, skip duplicates,
     /// cap to <see cref="MaxSnapshots"/>). Returns true if a snapshot was added.
     /// </summary>
-    public static bool AddSnapshot(List<LocalSnapshot> history, double premiumRemaining, double premiumEntitlement)
+    public static bool AddSnapshot(List<LocalSnapshot> history, double premiumRemaining, double premiumEntitlement, TimeProvider? clock = null)
     {
-        if (premiumEntitlement <= 0)
+        if (!double.IsFinite(premiumEntitlement) || !double.IsFinite(premiumRemaining) || premiumEntitlement <= 0)
         {
             return false;
         }
@@ -52,7 +52,7 @@ internal static class UsageAnalytics
 
         history.Insert(0, new LocalSnapshot
         {
-            Timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+            Timestamp = (clock ?? TimeProvider.System).GetUtcNow().ToString("o", CultureInfo.InvariantCulture),
             PremiumRemaining = premiumRemaining,
             PremiumEntitlement = premiumEntitlement,
         });
@@ -105,7 +105,8 @@ internal static class UsageAnalytics
     public static WeightedPrediction? GetWeightedPrediction(
         IReadOnlyList<LocalSnapshot> history,
         double? effectiveRemaining,
-        DateTime? resetDateUtc)
+        DateTime? resetDateUtc,
+        TimeProvider? clock = null)
     {
         List<double> usageData = BuildDailyUsageSeries(history);
         if (usageData.Count == 0)
@@ -139,11 +140,11 @@ internal static class UsageAnalytics
 
         if (effectiveRemaining is { } remaining && predictedDailyUsage > 0)
         {
-            daysUntilExhaustion = (int)Math.Floor(remaining / predictedDailyUsage);
+            daysUntilExhaustion = (int)Math.Clamp(Math.Floor(remaining / predictedDailyUsage), 0, int.MaxValue);
 
             if (resetDateUtc is { } reset)
             {
-                double daysUntilReset = (reset - DateTime.UtcNow).TotalDays;
+                double daysUntilReset = (reset - (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime).TotalDays;
                 willExhaustBeforeReset = daysUntilExhaustion < daysUntilReset;
             }
         }
@@ -224,7 +225,7 @@ internal static class UsageAnalytics
 
             double hoursDiff = (ParseTimestamp(current.Timestamp) - ParseTimestamp(previous.Timestamp)) / (1000 * 60 * 60);
 
-            if (hoursDiff >= 1 && hoursDiff <= 72)
+            if (hoursDiff >= 1 && hoursDiff <= 72 && current.PremiumEntitlement == previous.PremiumEntitlement)
             {
                 double usage = previous.PremiumRemaining - current.PremiumRemaining;
                 if (usage > 0)
@@ -249,5 +250,5 @@ internal static class UsageAnalytics
     }
 
     /// <summary>Rounds half away from zero to match JavaScript's <c>Math.round</c> for non-negative values.</summary>
-    private static int RoundHalfUp(double value) => (int)Math.Floor(value + 0.5);
+    private static int RoundHalfUp(double value) => (int)Math.Clamp(Math.Floor(value + 0.5), 0, int.MaxValue);
 }

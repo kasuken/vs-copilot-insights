@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="Insights.Core/Insights.Core.csproj" />
+  <Project Path="Insights.Mcp/Insights.Mcp.csproj" />
   <Project Path="vs-copilot-insights/vs-copilot-insights.csproj">
     <BuildType Project="Debug" />
     <Deploy Solution="Release|*" />

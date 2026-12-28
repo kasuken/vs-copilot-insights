@@ -6,6 +6,7 @@ using Microsoft.VisualStudio.Extensibility.Shell;
 using Microsoft.VisualStudio.Extensibility.UI;
 using vs_copilot_insights.Models;
 using vs_copilot_insights.Services;
+using static vs_copilot_insights.Services.QuotaCalculations;
 
 namespace vs_copilot_insights;
 
@@ -90,19 +91,7 @@ internal sealed class CopilotInsightsViewModel : NotifyPropertyChangedBase, IDis
     private const double CreditCostUsd = 0.01;
     private const double PremiumUsageAlertThreshold = 85;
     private const string PremiumQuotaId = QuotaDisplayFormatter.PremiumQuotaId;
-    private const int WorkingHoursPerDay = 8;
-    private const double EfficientModelCostMultiplier = 0.33;
-    private const double AdvancedModelCostMultiplier = 3.0;
     private const int DaysPerMonth = 30;
-
-    private readonly record struct PacingBudget(
-        long Daily,
-        long Weekly,
-        long PerWorkday,
-        long PerHour,
-        long BudgetEfficient,
-        long BudgetStandard,
-        long BudgetAdvanced);
 
     private readonly List<LocalSnapshot> _snapshotHistory;
     private InsightsSettings _settings;
@@ -838,46 +827,6 @@ internal sealed class CopilotInsightsViewModel : NotifyPropertyChangedBase, IDis
     }
 
     private static int NormalizePollingIntervalSeconds(int value) => Math.Max(0, value);
-
-    private static PacingBudget ComputePacingBudget(double remaining, double totalDays)
-    {
-        long daily = (long)Math.Floor(remaining / totalDays);
-        double weeksRemaining = Math.Max(1, totalDays / 7.0);
-        long weekly = (long)Math.Floor(remaining / weeksRemaining);
-        long workingDays = (long)Math.Floor(totalDays * 5.0 / 7.0);
-        long perWorkday = workingDays > 0 ? (long)Math.Floor(remaining / workingDays) : 0;
-        long totalWorkingHours = workingDays * WorkingHoursPerDay;
-        long perHour = totalWorkingHours > 0 ? (long)Math.Floor(remaining / totalWorkingHours) : 0;
-        long budgetEfficient = (long)Math.Floor(remaining / EfficientModelCostMultiplier / totalDays);
-        long budgetStandard = (long)Math.Floor(remaining / totalDays);
-        long budgetAdvanced = (long)Math.Floor(remaining / AdvancedModelCostMultiplier / totalDays);
-        return new PacingBudget(daily, weekly, perWorkday, perHour, budgetEfficient, budgetStandard, budgetAdvanced);
-    }
-
-    private static QuotaSnapshot GetEffectiveQuota(QuotaSnapshot quota, double customLimit)
-    {
-        double planEntitlement = quota.Entitlement;
-        double used = Math.Max(0, planEntitlement - quota.QuotaRemaining);
-
-        if (customLimit > planEntitlement)
-        {
-            double effectiveRemaining = customLimit - used;
-            return new QuotaSnapshot
-            {
-                QuotaId = quota.QuotaId,
-                TimestampUtc = quota.TimestampUtc,
-                Entitlement = customLimit,
-                QuotaRemaining = effectiveRemaining,
-                Remaining = effectiveRemaining,
-                PercentRemaining = customLimit > 0 ? effectiveRemaining / customLimit * 100 : 0,
-                Unlimited = quota.Unlimited,
-                OveragePermitted = quota.OveragePermitted,
-                OverageCount = quota.OverageCount,
-            };
-        }
-
-        return quota;
-    }
 
     public void Dispose()
     {

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using vs_copilot_insights.Models;
+using static vs_copilot_insights.Services.QuotaCalculations;
 
 namespace vs_copilot_insights.Services;
 
@@ -140,31 +141,6 @@ internal static class MarkdownExporter
         }
 
         return JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
-    }
-
-    private static QuotaSnapshot GetEffectiveQuota(QuotaSnapshot quota, double customLimit)
-    {
-        double planEntitlement = quota.Entitlement;
-        double used = Math.Max(0, planEntitlement - quota.QuotaRemaining);
-
-        if (customLimit > planEntitlement)
-        {
-            double effectiveRemaining = customLimit - used;
-            return new QuotaSnapshot
-            {
-                QuotaId = quota.QuotaId,
-                TimestampUtc = quota.TimestampUtc,
-                Entitlement = customLimit,
-                QuotaRemaining = effectiveRemaining,
-                Remaining = effectiveRemaining,
-                PercentRemaining = quota.PercentRemaining,
-                Unlimited = quota.Unlimited,
-                OveragePermitted = quota.OveragePermitted,
-                OverageCount = quota.OverageCount,
-            };
-        }
-
-        return quota;
     }
 
     private static (string Emoji, string Label) GetStatusBadge(double percentRemaining)
